@@ -83,7 +83,7 @@ class LinovelibHtmlParser(
             .filterNot { it.hasClass("orange") || it.hasClass("gray") }
         val relatedTagElements = tagElements.filterNot { it.hasClass("gray") }
         val tags = bookTagElements
-            .map { it.text().trim() }
+            .map { textConverter(it.text().trim()) }
             .filter { it.isNotEmpty() }
         val publishingHouse = tagElements
             .firstOrNull { it.hasClass("orange") }
@@ -93,6 +93,7 @@ class LinovelibHtmlParser(
         val authorElement = document.selectFirst(".authorname a")
         val author = authorElement?.text().orEmpty()
             .ifBlank { meta("og:novel:author") }
+            .let(textConverter)
         val authorUrl = authorElement?.absUrl("href").orEmpty()
             .ifBlank { authorElement?.attr("href").orEmpty() }
             .ifBlank { meta("og:novel:author_link") }
@@ -101,7 +102,7 @@ class LinovelibHtmlParser(
             relatedTargetCache[LinovelibRelatedSearch.authorDisplayTag(author)] = authorUrl
         }
         relatedTagElements.forEach { element ->
-            val tag = element.text().trim()
+            val tag = textConverter(element.text().trim())
             val link = element.selectFirst("a[href]") ?: return@forEach
             val target = link.absUrl("href").ifBlank { link.attr("href") }.let(::normalizeUrl)
             if (tag.isNotBlank() && target.isNotBlank()) relatedTargetCache[tag] = target
@@ -110,16 +111,16 @@ class LinovelibHtmlParser(
         return ParsedBookInformation(
             id = id,
             title = document.selectFirst(".book-detail-info .book-title, .book-title")?.text().orEmpty()
-                .ifBlank { meta("og:novel:book_name") },
-            subtitle = document.selectFirst(".backupname span")?.text().orEmpty(),
+                .ifBlank { meta("og:novel:book_name") }.let(textConverter),
+            subtitle = textConverter(document.selectFirst(".backupname span")?.text().orEmpty()),
             coverUrl = normalizeUrl(meta("og:image")),
             author = author,
-            description = document.selectFirst("#bookSummary content")
+            description = textConverter(document.selectFirst("#bookSummary content")
                 ?.let(::htmlWithBreaksToText)
                 ?.ifBlank { null }
-                ?: meta("og:description"),
+                ?: meta("og:description")),
             tags = tags,
-            publishingHouse = publishingHouse.ifBlank { meta("og:novel:category") },
+            publishingHouse = textConverter(publishingHouse.ifBlank { meta("og:novel:category") }),
             wordCount = parseWordCount(metaText),
             lastUpdated = parseLastUpdated(
                 document.selectFirst(".book-status")?.text().orEmpty()
@@ -141,9 +142,9 @@ class LinovelibHtmlParser(
                         val chapterId = chapterIdFromUrl(href) ?: return@mapNotNull null
                         val chapterTitle = chapter.selectFirst(".chapter-index")?.text()
                             ?: chapter.text()
-                        ParsedChapter(chapterId, chapterTitle)
+                        ParsedChapter(chapterId, textConverter(chapterTitle))
                     }
-                ParsedVolume(title, chapters)
+                ParsedVolume(textConverter(title), chapters)
             }
         return ParsedCatalog(bookId, volumes)
     }
@@ -197,7 +198,7 @@ class LinovelibHtmlParser(
         val document = Jsoup.parse(html, LinovelibUrls.HOST)
         val rows = document.select(".module")
             .mapNotNull { module ->
-                val title = module.selectFirst(".module-title")?.text()?.trim().orEmpty()
+                val title = textConverter(module.selectFirst(".module-title")?.text()?.trim().orEmpty())
                 val books = module
                     .select("a.module-slide-a[href], a.book-layout[href]")
                     .mapNotNull(::parseExploreBook)
@@ -226,7 +227,7 @@ class LinovelibHtmlParser(
         val document = Jsoup.parse(html, LinovelibUrls.HOST)
         return document.select(".category-list")
             .mapNotNull { category ->
-                val title = category.selectFirst(".fl-header-l")?.text()?.trim().orEmpty()
+                val title = textConverter(category.selectFirst(".fl-header-l")?.text()?.trim().orEmpty())
                 val books = category.select(".fl-content a[href*=/novel/]")
                     .mapNotNull(::parseExploreBook)
                     .distinctBy { it.id }

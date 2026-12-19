@@ -14,11 +14,11 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.nightfish.lightnovelreader.plugin.linovelib"
+        applicationId = "io.nightfish.lightnovelreader.plugin.linovelib.sc"
         minSdk = 24
         targetSdk = 36
-        versionCode = 26
-        versionName = "1.1.3"
+        versionCode = 27
+        versionName = "1.1.3-sc.2"
     }
 
     buildFeatures {
@@ -73,8 +73,22 @@ fun registerHostAbiCheck(variant: String) = tasks.register(
     "verify${variant.replaceFirstChar(Char::uppercase)}HostAbi"
 ) {
     val variantTitle = variant.replaceFirstChar(Char::uppercase)
+    val scanPackage = android.defaultConfig.applicationId!!
     dependsOn("package$variantTitle")
     doLast {
+        // LightNovelReader 1.2.x scans DEX classes under the installed application ID.
+        val manifest = layout.buildDirectory.file("generated/ksp/$variant/resources/auto_register_manifest.xml").get().asFile
+        val entries = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(manifest).getElementsByTagName("meta-data")
+        val names = (0 until entries.length).associate { index ->
+            val attrs = entries.item(index).attributes
+            attrs.getNamedItem("android:name").nodeValue to attrs.getNamedItem("android:value").nodeValue
+        }
+        val unavailable = listOf("lnr_plugin", "lnr_web_data_source").filter {
+            names[it]?.startsWith("$scanPackage.") != true
+        }
+        check(unavailable.isEmpty()) { "Outside host scan package $scanPackage: ${unavailable.map { names[it] }}" }
+
         val forbiddenMarkers = listOf(
             "kotlinx/coroutines/sync",
             "java/util/Base64",

@@ -1,9 +1,10 @@
-package io.nightfish.lightnovelreader.plugin.linovelib.source
+package io.nightfish.lightnovelreader.plugin.linovelib.sc.source
 
 import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.navigation.NavController
+import io.nightfish.lightnovelreader.plugin.linovelib.source.*
 import io.nightfish.lightnovelreader.api.book.BookInformation
 import io.nightfish.lightnovelreader.api.book.BookVolumes
 import io.nightfish.lightnovelreader.api.book.ChapterContent
@@ -36,13 +37,13 @@ import java.io.IOException
 
 @Suppress("unused")
 @WebDataSource(
-    name = "Linovelib TW",
+    name = "Linovelib TW 简体版",
     provider = "tw.linovelib.com"
 )
 class LinovelibWebDataSource(
     private val context: Context
 ) : WebBookDataSource {
-    private val parser = LinovelibHtmlParser(LinovelibChineseConverter::toTraditional)
+    private val parser = LinovelibHtmlParser(LinovelibChineseConverter::toSimplified)
     private val diagnostics = LinovelibDiagnostics()
     private val scope = CoroutineScope(Dispatchers.IO)
     private val offlineStateFlow = MutableStateFlow(true)
@@ -56,7 +57,7 @@ class LinovelibWebDataSource(
         maxCountEachType = LinovelibDataSourceConfiguration.cacheEntriesPerType,
         timeout = LinovelibDataSourceConfiguration.cacheTimeoutMillis
     )
-    override val id: Int = "linovelib_tw".hashCode()
+    override val id: Int = "linovelib_tw_sc".hashCode()
     override val offLine: Boolean get() = offlineStateFlow.value
     override val isOffLineFlow: StateFlow<Boolean> = offlineStateFlow
     private val linovelibSearchProvider = LinovelibSearchProvider(
@@ -73,7 +74,7 @@ class LinovelibWebDataSource(
     )
     override val explorePageProvider: ExplorePageProvider = linovelibExplorePageProvider
     private val imageStore = LinovelibImageStore(
-        directory = File(context.filesDir, "linovelib/chapter-images"),
+        directory = File(context.filesDir, "linovelib_tw_sc/chapter-images"),
         diagnostics = diagnostics
     )
     override val imageHeader: Map<String, String> = mapOf(
